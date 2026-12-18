@@ -11,6 +11,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Acid Tracker</title>
+<meta name="claude:search" content="A one-tap symptom logger for reflux episodes. Tap a big button to record the time, then optionally tap chips for sensations, pulse, situation and strength. Quick buttons log meals, coffee and medicines, and a patterns tab shows episodes by day, time of day and what came before. Similar to a symptom diary or health journal app.">
 <style>
   :root{
     --bg:#f6f7f8; --card:#fff; --ink:#15191e; --muted:#6b7480; --line:#e3e6ea;
@@ -22,6 +23,10 @@
     :root{ --bg:#0f1215; --card:#171b20; --ink:#e8ecf0; --muted:#8b95a1; --line:#262c33;
       --chip:#222830; --chip-on:#14b8a6; --chip-on-ink:#06201d; --accent:#14b8a6; --accent-ink:#06201d; --ctx:#7c93f0; }
   }
+  :root[data-theme=dark]{ --bg:#0f1215; --card:#171b20; --ink:#e8ecf0; --muted:#8b95a1; --line:#262c33;
+      --chip:#222830; --chip-on:#14b8a6; --chip-on-ink:#06201d; --accent:#14b8a6; --accent-ink:#06201d; --ctx:#7c93f0; }
+  :root[data-theme=light]{ --bg:#f6f7f8; --card:#fff; --ink:#15191e; --muted:#6b7480; --line:#e3e6ea;
+      --chip:#eef1f3; --chip-on:#0f766e; --chip-on-ink:#fff; --accent:#0f766e; --accent-ink:#fff; --ctx:#3b5bdb; }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--ink);
     font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
@@ -150,9 +155,10 @@
     <div class="btnrow">
       <button id="exp-csv">Export CSV</button>
       <button id="exp-json">Export JSON</button>
+      <button id="copy-csv">Copy CSV</button>
       <label>Import JSON<input type="file" id="imp" accept="application/json" hidden></label>
     </div>
-    <p class="note">Stored only on this device, in this browser. Export now and then to keep a backup or show your GP.</p>
+    <p class="note">If Export doesn't download (some in-app viewers block it), use Copy CSV and paste into Notes, email or a spreadsheet. Stored only on this device, in this browser. Export now and then to keep a backup or show your GP.</p>
   </section>
 </main>
 
@@ -197,7 +203,7 @@
       'Lump in throat','Bloating','Cough / clear throat','Nausea']},
     {key:'pulse', title:'Pulse (if checked)', multi:false, opts:['Steady','Skip / thud','Fast','Irregular']},
     {key:'ctx', title:'Situation', multi:true, opts:[
-      'On waking','Before bed','Lying down','Bending','Just ate','Hungry','Stressed','Tired','Exercising']},
+      'On waking','Before bed','Sitting at desk','Lying down','Bending','Just ate','Hungry','Stressed','Tired','Exercising']},
   ];
   const FOOD = {key:'food', title:'What was it? (optional)', multi:true, opts:[
       'Large','Small','Fatty / fried','Spicy','Tomato / citrus','Chocolate','Alcohol','Fizzy','Late']};
@@ -402,7 +408,7 @@
     document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500);
   }
   $('#exp-json').onclick = () => download(`acid-tracker-${dayKey(Date.now())}.json`, JSON.stringify(byTime().reverse(),null,2), 'application/json');
-  $('#exp-csv').onclick = () => {
+  function csv(){
     const q = v => `"${String(v??'').replace(/"/g,'""')}"`;
     const rows = [['date','time','type','feelings','pulse','situation','food','strength','mins_since_food','mins_since_coffee','note']];
     for(const e of byTime().reverse()){
@@ -410,7 +416,11 @@
       rows.push([dayKey(e.ts),hm(e.ts),e.type,(e.tags||[]).join('; '),e.pulse||'',(e.ctx||[]).join('; '),(e.food||[]).join('; '),e.sev||'',
         m?Math.round((e.ts-m.ts)/6e4):'', c?Math.round((e.ts-c.ts)/6e4):'', e.note||'']);
     }
-    download(`acid-tracker-${dayKey(Date.now())}.csv`, rows.map(r=>r.map(q).join(',')).join('\n'), 'text/csv');
+    return rows.map(r=>r.map(q).join(',')).join('\n');
+  }
+  $('#exp-csv').onclick = () => download(`acid-tracker-${dayKey(Date.now())}.csv`, csv(), 'text/csv');
+  $('#copy-csv').onclick = async () => {
+    try{ await navigator.clipboard.writeText(csv()); toast('CSV copied'); }catch(_){ toast('Copy was blocked here'); }
   };
   $('#imp').onchange = async ev => {
     const f = ev.target.files[0]; if(!f) return;
