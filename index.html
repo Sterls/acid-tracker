@@ -11,7 +11,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Acid Tracker</title>
-<meta name="claude:search" content="A one-tap symptom logger for reflux episodes. Tap a big button to record the time, then optionally tap chips for sensations, pulse, situation and strength. Quick buttons log meals, coffee and medicines, and a patterns tab shows episodes by day, time of day and what came before. Similar to a symptom diary or health journal app.">
+<meta name="claude:search" content="A one-tap symptom logger for reflux episodes. Tap a big button to record the time, then optionally tap chips for sensations, pulse, situation and strength. Quick buttons log meals, coffee and medicines, a text box logs anything else, and a patterns tab shows episodes by day, time of day and what came before. Similar to a symptom diary or health journal app.">
 <style>
   :root{
     --bg:#f6f7f8; --card:#fff; --ink:#15191e; --muted:#6b7480; --line:#e3e6ea;
@@ -50,6 +50,9 @@
 
   .since{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
   .since span{background:var(--chip);border-radius:999px;padding:4px 10px}
+  #qt{display:flex;gap:8px;margin-top:12px}
+  #qt input{flex:1;font:inherit;font-size:16px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:44px}
+  #qt button{background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:0 18px;font-weight:600;min-height:44px}
 
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip{background:var(--chip);border-radius:999px;padding:9px 13px;font-size:14px;user-select:none}
@@ -128,6 +131,7 @@
     <h1>Acid Tracker <small id="today-count"></small></h1>
     <button id="big">Log episode<span>Tap now, add details after (optional)</span></button>
     <div class="quick" id="quick"></div>
+    <form id="qt"><input id="quick-text" type="text" placeholder="Log anything else…" autocomplete="off" enterkeyhint="done"><button type="submit">Log</button></form>
     <div class="since" id="since"></div>
     <h2>Today</h2>
     <div class="card" id="today-list"></div>
@@ -196,11 +200,11 @@
     {type:'gaviscon',   label:'Gaviscon', icon:'🥄'},
     {type:'omeprazole', label:'Omepraz.', icon:'💊'},
   ];
-  const LABEL = {episode:'Episode', meal:'Meal', snack:'Snack', coffee:'Coffee', gaviscon:'Gaviscon', omeprazole:'Omeprazole'};
+  const LABEL = {episode:'Episode', meal:'Meal', snack:'Snack', coffee:'Coffee', gaviscon:'Gaviscon', omeprazole:'Omeprazole', note:'Note'};
   const GROUPS = [
     {key:'tags', title:'What did you feel?', multi:true, opts:[
       'Throat shot','Heartbeat in throat','Skipped beat','Burp after','Burning','Sour taste',
-      'Lump in throat','Bloating','Cough / clear throat','Nausea']},
+      'Lump in throat','Lightheaded','Bloating','Cough / clear throat','Nausea']},
     {key:'pulse', title:'Pulse (if checked)', multi:false, opts:['Steady','Skip / thud','Fast','Irregular']},
     {key:'ctx', title:'Situation', multi:true, opts:[
       'On waking','Before bed','Sitting at desk','Lying down','Bending','Just ate','Hungry','Stressed','Tired','Exercising']},
@@ -254,6 +258,12 @@
   }
   $('#big').onclick = () => { const e = add('episode'); openSheet(e.id, true); };
   $('#quick').innerHTML = CONTEXT.map(c=>`<button data-t="${c.type}"><b>${c.icon}</b>${c.label}</button>`).join('');
+  $('#qt').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const inp = $('#quick-text'), txt = inp.value.trim(); if(!txt) return;
+    const e = add('note'); e.note = txt; save(); render(); inp.value = ''; inp.blur();
+    toast(`Note logged ${hm(e.ts)}`, () => { mem = mem.filter(x=>x.id!==e.id); save(); render(); });
+  });
   $('#quick').onclick = ev => {
     const b = ev.target.closest('button'); if(!b) return;
     const e = add(b.dataset.t);
@@ -334,7 +344,7 @@
       rel = r.join(' · ');
     }
     const ctx = e.type!=='episode' ? ' ctx' : '';
-    const icon = (CONTEXT.find(c=>c.type===e.type)||{}).icon || '⚡';
+    const icon = (CONTEXT.find(c=>c.type===e.type)||{}).icon || (e.type==='note' ? '📝' : '⚡');
     const d = [bits.join(' · '), rel, e.note ? '“'+e.note+'”' : ''].filter(Boolean).map(esc).join('<br>');
     return `<div class="entry"><div class="t">${hm(e.ts)}</div>
       <div class="b"><div class="k${ctx}">${icon} ${LABEL[e.type]}</div>${d?`<div class="d">${d}</div>`:''}</div>
@@ -438,5 +448,6 @@
   if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
